@@ -1,22 +1,10 @@
-# Jelly Cube
+# Jelly Robots
 
-platformer jump animation plays in normal mode at some events:
-- Normal Jump
-- Hit Head
-- Player Bump
+Jelly jump animation for the cube, plus swing-style rotation for robot and spider.
 
-<img src="logo.png" width="150" alt="the mod's logo" />
+## Credits
+This mod combines two mods by lil2kki:
+- Jelly Cube: github.com/lil2kki/Jelly-Cube
+- Robots Directional Rotation: github.com/lil2kki/Robots-Directional-Rotation
 
-## Build instructions
-For more info, see [docs](https://docs.geode-sdk.org/getting-started/create-mod#build)
-```sh
-# Assuming you have the Geode CLI set up already
-geode build
-```
-
-### Resources
-* [Geode SDK Documentation](https://docs.geode-sdk.org/)
-* [Geode SDK Source Code](https://github.com/geode-sdk/geode/)
-* [Geode CLI](https://github.com/geode-sdk/cli)
-* [Bindings](https://github.com/geode-sdk/bindings/)
-* [Dev Tools](https://github.com/geode-sdk/DevTools)
+All original code and ideas belong to lil2kki. This version merges them and updates support for GD 2.2091 on mobile.
