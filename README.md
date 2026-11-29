@@ -1,4 +1,4 @@
-# Jelly Robots
+# Icon Motions
 
 Jelly jump animation for the cube, plus swing-style rotation for robot and spider.
 
