@@ -1,34 +1,39 @@
-// Jelly Robots: merge of Jelly Cube + Robots Directional Rotation
+// Icon Motions: Jelly Cube + Robots Directional Rotation, plus UFO head-hit squash
 // Original mods by lil2kki (github.com/lil2kki/Jelly-Cube and
 // github.com/lil2kki/Robots-Directional-Rotation). Keep their credit/license.
 
 #include <_main.hpp>
 
-// ---------- jelly: animate on game events ----------
-#include <Geode/modify/GJBaseGameLayer.hpp>
-class $modify(JellyGameLayer, GJBaseGameLayer) {
-	$override void gameEventTriggered(GJGameEvent p0, int p1, int p2) {
-		GJBaseGameLayer::gameEventTriggered(p0, p1, p2);
-
-		PlayerObject* player = nullptr;
-		if (p2 == 1) player = m_player1;
-		if (p2 == 2) player = m_player2;
-		if (!player) return; // also covers p2 == 0
-
-		if (p0 == GJGameEvent::NormalJump) player->animatePlatformerJump(1.0f);
-
-		if (p0 == GJGameEvent::PinkOrb) player->animatePlatformerJump(0.950f);
-		if (p0 == GJGameEvent::YellowOrb) player->animatePlatformerJump(1.0f);
-		if (p0 == GJGameEvent::RedOrb) player->animatePlatformerJump(1.1f);
-		if (p0 == GJGameEvent::DropOrb) player->animatePlatformerJump(1.25f);
-
-		if (p0 == GJGameEvent::HitHead) player->animatePlatformerJump(0.7f);
-	}
-};
-
-// ---------- one PlayerObject hook for both mods ----------
+// ---------- PlayerObject hook (rotation + jelly + UFO squash) ----------
 #include <Geode/modify/PlayerObject.hpp>
 class $modify(JellyRobotsPlayer, PlayerObject) {
+public:
+	struct Fields {
+		// original scale of each squashed node, so it always returns to normal
+		std::vector<std::pair<CCNode*, CCPoint>> bases;
+	};
+
+	static constexpr int SQUASH_TAG = 7731;
+
+	// UFO: flatten when hitting the ceiling/head, then spring back
+	void squashUfo() {
+		if (m_iconSprite && m_iconSprite->getActionByTag(SQUASH_TAG)) return; // already squashing
+
+		CCNode* nodes[] = { m_iconSprite, m_iconGlow, m_vehicleSprite, m_vehicleGlow };
+		m_fields->bases.clear();
+		for (auto node : nodes) {
+			if (!node) continue;
+			float bx = node->getScaleX();
+			float by = node->getScaleY();
+			m_fields->bases.push_back({ node, CCPoint(bx, by) });
+
+			auto down = CCScaleTo::create(0.06f, bx * 1.3f, by * 0.55f);
+			auto up = CCEaseBackOut::create(CCScaleTo::create(0.3f, bx, by));
+			auto seq = CCSequence::create(down, up, nullptr);
+			seq->setTag(SQUASH_TAG);
+			node->runAction(seq);
+		}
+	}
 
 	// robots: swing/bird style rotation for robot and spider
 	$override void updateRotation(float p0) {
@@ -50,8 +55,18 @@ class $modify(JellyRobotsPlayer, PlayerObject) {
 		PlayerObject::updateRotation(p0 * SETTING(double, "Global Delta Multiplier"));
 	}
 
-	// jelly: stop jelly animation when entering ship/ufo
+	// jelly: stop jelly/squash animations when entering ship/ufo
 	$override void switchedToMode(GameObjectType p0) {
+		// if a UFO squash is half done, put the scale back to normal first
+		for (auto& [node, base] : m_fields->bases) {
+			if (node && node->getActionByTag(SQUASH_TAG)) {
+				node->stopActionByTag(SQUASH_TAG);
+				node->setScaleX(base.x);
+				node->setScaleY(base.y);
+			}
+		}
+		m_fields->bases.clear();
+
 		if (p0 == GameObjectType::ShipPortal or p0 == GameObjectType::UfoPortal) {
 			// 13 and 14 are the action tags used by animatePlatformerJump
 			this->m_iconSprite->stopActionByTag(13);
@@ -66,5 +81,31 @@ class $modify(JellyRobotsPlayer, PlayerObject) {
 	$override void bumpPlayer(float p0, int p1, bool p2, GameObject* p3) {
 		this->animatePlatformerJump(p0);
 		PlayerObject::bumpPlayer(p0, p1, p2, p3);
+	}
+};
+
+// ---------- jelly: animate on game events ----------
+#include <Geode/modify/GJBaseGameLayer.hpp>
+class $modify(JellyGameLayer, GJBaseGameLayer) {
+	$override void gameEventTriggered(GJGameEvent p0, int p1, int p2) {
+		GJBaseGameLayer::gameEventTriggered(p0, p1, p2);
+
+		PlayerObject* player = nullptr;
+		if (p2 == 1) player = m_player1;
+		if (p2 == 2) player = m_player2;
+		if (!player) return; // also covers p2 == 0
+
+		if (p0 == GJGameEvent::NormalJump) player->animatePlatformerJump(1.0f);
+
+		if (p0 == GJGameEvent::PinkOrb) player->animatePlatformerJump(0.950f);
+		if (p0 == GJGameEvent::YellowOrb) player->animatePlatformerJump(1.0f);
+		if (p0 == GJGameEvent::RedOrb) player->animatePlatformerJump(1.1f);
+		if (p0 == GJGameEvent::DropOrb) player->animatePlatformerJump(1.25f);
+
+		if (p0 == GJGameEvent::HitHead) {
+			// m_isBird is GD's internal name for the UFO
+			if (player->m_isBird) static_cast<JellyRobotsPlayer*>(player)->squashUfo();
+			else player->animatePlatformerJump(0.7f);
+		}
 	}
 };
