@@ -1,34 +1,45 @@
-// Icon Motions: Jelly Cube + Robots Directional Rotation, plus UFO head-hit squash
+// Icon Motions: Jelly Cube + Robots Directional Rotation, plus UFO head-hit squish
 // Original mods by lil2kki (github.com/lil2kki/Jelly-Cube and
 // github.com/lil2kki/Robots-Directional-Rotation). Keep their credit/license.
 
 #include <_main.hpp>
 
-// ---------- PlayerObject hook (rotation + jelly + UFO squash) ----------
+// ---------- PlayerObject hook (rotation + jelly + UFO squish) ----------
 #include <Geode/modify/PlayerObject.hpp>
 class $modify(JellyRobotsPlayer, PlayerObject) {
 public:
 	struct Fields {
-		// original scale of each squashed node, so it always returns to normal
+		// original scale of each squished node, so it always returns to normal
 		std::vector<std::pair<CCNode*, CCPoint>> bases;
 	};
 
 	static constexpr int SQUASH_TAG = 7731;
 
-	// UFO: flatten when hitting the ceiling/head, then spring back
+	// UFO: flatten when hitting the ceiling/head, then wobble back like jelly.
+	// Can be re-triggered instantly while still squishing (spam friendly).
 	void squashUfo() {
-		if (m_iconSprite && m_iconSprite->getActionByTag(SQUASH_TAG)) return; // already squashing
-
 		CCNode* nodes[] = { m_iconSprite, m_iconGlow, m_vehicleSprite, m_vehicleGlow };
-		m_fields->bases.clear();
-		for (auto node : nodes) {
-			if (!node) continue;
-			float bx = node->getScaleX();
-			float by = node->getScaleY();
-			m_fields->bases.push_back({ node, CCPoint(bx, by) });
 
-			auto down = CCScaleTo::create(0.06f, bx * 1.3f, by * 0.55f);
-			auto up = CCEaseBackOut::create(CCScaleTo::create(0.3f, bx, by));
+		// only remember the normal scale when NOT already mid-squish,
+		// otherwise we would remember the squished size as "normal"
+		bool running = m_iconSprite && m_iconSprite->getActionByTag(SQUASH_TAG);
+		if (!running) {
+			m_fields->bases.clear();
+			for (auto node : nodes) {
+				if (!node) continue;
+				m_fields->bases.push_back({ node, CCPoint(node->getScaleX(), node->getScaleY()) });
+			}
+		}
+
+		float width = static_cast<float>(SETTING(double, "UFO Squish Width"));
+		float height = static_cast<float>(SETTING(double, "UFO Squish Height"));
+
+		for (auto& [node, base] : m_fields->bases) {
+			if (!node) continue;
+			node->stopActionByTag(SQUASH_TAG); // restart from current scale, no waiting
+
+			auto down = CCScaleTo::create(0.05f, base.x * width, base.y * height);
+			auto up = CCEaseElasticOut::create(CCScaleTo::create(0.4f, base.x, base.y), 0.4f);
 			auto seq = CCSequence::create(down, up, nullptr);
 			seq->setTag(SQUASH_TAG);
 			node->runAction(seq);
@@ -37,6 +48,12 @@ public:
 
 	// robots: swing/bird style rotation for robot and spider
 	$override void updateRotation(float p0) {
+		// master switch: off = completely vanilla rotation
+		if (!SETTING(bool, "Enable Robot Rotation")) {
+			PlayerObject::updateRotation(p0);
+			return;
+		}
+
 		if ((m_isRobot or m_isSpider or SETTING(bool, "For all game modes")) and !(m_isOnGround and !SETTING(bool, "Don't care if is On Ground"))) {
 
 			auto wasSwing = m_isSwing;
@@ -55,9 +72,9 @@ public:
 		PlayerObject::updateRotation(p0 * SETTING(double, "Global Delta Multiplier"));
 	}
 
-	// jelly: stop jelly/squash animations when entering ship/ufo
+	// jelly/squish: stop animations when entering ship/ufo
 	$override void switchedToMode(GameObjectType p0) {
-		// if a UFO squash is half done, put the scale back to normal first
+		// if a UFO squish is half done, put the scale back to normal first
 		for (auto& [node, base] : m_fields->bases) {
 			if (node && node->getActionByTag(SQUASH_TAG)) {
 				node->stopActionByTag(SQUASH_TAG);
@@ -79,7 +96,7 @@ public:
 
 	// jelly: animate on bump pads
 	$override void bumpPlayer(float p0, int p1, bool p2, GameObject* p3) {
-		this->animatePlatformerJump(p0);
+		if (SETTING(bool, "Enable Jelly Cube")) this->animatePlatformerJump(p0);
 		PlayerObject::bumpPlayer(p0, p1, p2, p3);
 	}
 };
@@ -95,17 +112,25 @@ class $modify(JellyGameLayer, GJBaseGameLayer) {
 		if (p2 == 2) player = m_player2;
 		if (!player) return; // also covers p2 == 0
 
-		if (p0 == GJGameEvent::NormalJump) player->animatePlatformerJump(1.0f);
+		bool jelly = SETTING(bool, "Enable Jelly Cube");
 
-		if (p0 == GJGameEvent::PinkOrb) player->animatePlatformerJump(0.950f);
-		if (p0 == GJGameEvent::YellowOrb) player->animatePlatformerJump(1.0f);
-		if (p0 == GJGameEvent::RedOrb) player->animatePlatformerJump(1.1f);
-		if (p0 == GJGameEvent::DropOrb) player->animatePlatformerJump(1.25f);
+		if (jelly) {
+			if (p0 == GJGameEvent::NormalJump) player->animatePlatformerJump(1.0f);
+
+			if (p0 == GJGameEvent::PinkOrb) player->animatePlatformerJump(0.950f);
+			if (p0 == GJGameEvent::YellowOrb) player->animatePlatformerJump(1.0f);
+			if (p0 == GJGameEvent::RedOrb) player->animatePlatformerJump(1.1f);
+			if (p0 == GJGameEvent::DropOrb) player->animatePlatformerJump(1.25f);
+		}
 
 		if (p0 == GJGameEvent::HitHead) {
 			// m_isBird is GD's internal name for the UFO
-			if (player->m_isBird) static_cast<JellyRobotsPlayer*>(player)->squashUfo();
-			else player->animatePlatformerJump(0.7f);
+			if (player->m_isBird and SETTING(bool, "Enable UFO Squish")) {
+				static_cast<JellyRobotsPlayer*>(player)->squashUfo();
+			}
+			else if (jelly) {
+				player->animatePlatformerJump(0.7f);
+			}
 		}
 	}
 };
