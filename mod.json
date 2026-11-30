@@ -125,6 +125,31 @@
 				"slider": true,
 				"slider-step": 0.001
 			}
+		},
+		"blur-title": {
+			"type": "title",
+			"name": "Motion Blur"
+		},
+		"Enable Motion Blur": {
+			"name": "Enable Motion Blur",
+			"description": "whole-screen motion blur while playing a level. Can lag on weaker phones, so it is off by default",
+			"type": "bool",
+			"default": false
+		},
+		"Motion Blur Strength": {
+			"name": "Motion Blur Strength",
+			"description": "how strong the blur trail is (higher = blurrier)",
+			"type": "float",
+			"default": 0.5,
+			"min": 0.05,
+			"max": 0.9,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.05,
+				"slider": true,
+				"slider-step": 0.01
+			}
 		}
 	}
 }
