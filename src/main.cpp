@@ -4,6 +4,7 @@
 
 #include <_main.hpp>
 #include <algorithm>
+#include <cmath>
 
 // ---------- PlayerObject hook (rotation + jelly + squish effects) ----------
 #include <Geode/modify/PlayerObject.hpp>
@@ -138,6 +139,30 @@ public:
 // ---------- jelly: animate on game events ----------
 #include <Geode/modify/GJBaseGameLayer.hpp>
 class $modify(JellyGameLayer, GJBaseGameLayer) {
+public:
+	// true if a solid block is touching the player's head (top, or bottom when upside down).
+	// The level's own floor/ceiling is not a block, so it does not count.
+	bool hitBlockWithHead(PlayerObject* player) {
+		if (!m_objects) return false;
+
+		CCRect pr = player->getObjectRect();
+		float px = player->getPositionX();
+		bool inverted = player->m_isUpsideDown;
+
+		for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+			if (!obj) continue;
+			if (std::abs(obj->getPositionX() - px) > 150.f) continue; // far away, skip fast
+			if (obj->m_objectType != GameObjectType::Solid) continue;
+
+			CCRect br = obj->getObjectRect();
+			if (br.getMaxX() <= pr.getMinX() or br.getMinX() >= pr.getMaxX()) continue; // not above/below us
+
+			float gap = inverted ? (pr.getMinY() - br.getMaxY()) : (br.getMinY() - pr.getMaxY());
+			if (gap > -10.f and gap < 12.f) return true;
+		}
+		return false;
+	}
+
 	$override void gameEventTriggered(GJGameEvent p0, int p1, int p2) {
 		GJBaseGameLayer::gameEventTriggered(p0, p1, p2);
 
@@ -160,16 +185,20 @@ class $modify(JellyGameLayer, GJBaseGameLayer) {
 		if (p0 == GJGameEvent::HitHead) {
 			auto me = static_cast<JellyRobotsPlayer*>(player);
 
+			// squishes only happen on real blocks (not the level floor/ceiling) if this is on
+			bool blockOnly = SETTING(bool, "Squish Only When Hitting Blocks");
+			bool allowed = !blockOnly or hitBlockWithHead(player);
+
 			// m_isBird is GD's internal name for the UFO
 			if (player->m_isBird and SETTING(bool, "Enable UFO Squish")) {
-				me->squishUfo();
+				if (allowed) me->squishUfo();
 			}
 			// robot and cube head-hit squish: never in platformer mode
 			else if (player->m_isRobot and !player->m_isPlatformer and SETTING(bool, "Enable Robot Head-Hit Squish")) {
-				me->squishRobot();
+				if (allowed) me->squishRobot();
 			}
 			else if (me->isPlainCube() and !player->m_isPlatformer and SETTING(bool, "Enable Cube Head-Hit Squish")) {
-				me->squishCube();
+				if (allowed) me->squishCube();
 			}
 			else if (jelly) {
 				player->animatePlatformerJump(0.7f);
