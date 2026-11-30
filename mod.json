@@ -120,9 +120,9 @@
 				"slider-step": 0.001
 			}
 		},
-		"Squish Only When Hitting Blocks": {
-			"name": "Squish Only When Hitting Blocks",
-			"description": "head-hit squishes (UFO, robot, cube) only happen on real blocks, not on the level floor or ceiling",
+		"UFO Squish On Ground And Ceiling": {
+			"name": "UFO Squish On Ground And Ceiling",
+			"description": "the UFO also squishes when it touches the level floor or ceiling, not only blocks",
 			"type": "bool",
 			"default": true
 		},
