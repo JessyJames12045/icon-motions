@@ -7,4 +7,4 @@ This mod combines two mods by lil2kki:
 - Jelly Cube: github.com/lil2kki/Jelly-Cube
 - Robots Directional Rotation: github.com/lil2kki/Robots-Directional-Rotation
 
-All original code and ideas belong to lil2kki. This version merges them and updates support for GD 2.2091 on both PC and mobile.
+All original code and ideas belong to lil2kki. This version merges them and updates support for GD 2.2091 on mobile.
