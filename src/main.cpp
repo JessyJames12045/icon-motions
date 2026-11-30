@@ -169,6 +169,11 @@ public:
 			this->addChild(ghost, 1000);
 			m_fields->ghost[i] = ghost;
 		}
+
+		// keep buttons/text above the blur, so the UI is never smeared
+		if (m_uiLayer and m_uiLayer->getParent() == this) {
+			this->reorderChild(m_uiLayer, 1001);
+		}
 	}
 
 	$override void postUpdate(float dt) {
@@ -192,9 +197,16 @@ public:
 		m_fields->ghost[prev]->setOpacity(static_cast<GLubyte>(255.f * static_cast<float>(SETTING(double, "Motion Blur Strength"))));
 
 		// remember this frame (including the faded last frame) for next time
+		// UI (buttons, debug text, pause button) is left out of the saved frame,
+		// so only the level itself gets blurred
+		bool uiWasVisible = m_uiLayer ? m_uiLayer->isVisible() : false;
+		if (m_uiLayer) m_uiLayer->setVisible(false);
+
 		m_fields->rt[cur]->beginWithClear(0, 0, 0, 0);
 		this->visit();
 		m_fields->rt[cur]->end();
+
+		if (m_uiLayer) m_uiLayer->setVisible(uiWasVisible);
 
 		m_fields->cur = prev;
 	}
