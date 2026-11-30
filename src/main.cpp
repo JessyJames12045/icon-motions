@@ -134,3 +134,68 @@ class $modify(JellyGameLayer, GJBaseGameLayer) {
 		}
 	}
 };
+
+// ---------- motion blur: whole-screen frame blending ----------
+// Every frame the level is drawn into a texture. On the next frame that texture
+// is drawn on top of the screen, semi-transparent, which leaves smooth trails.
+// Two textures are swapped back and forth so we never read and write the same one.
+#include <Geode/modify/PlayLayer.hpp>
+class $modify(BlurPlayLayer, PlayLayer) {
+public:
+	struct Fields {
+		CCRenderTexture* rt[2] = { nullptr, nullptr };
+		CCSprite* ghost[2] = { nullptr, nullptr };
+		int cur = 0;
+		~Fields() {
+			CC_SAFE_RELEASE(rt[0]);
+			CC_SAFE_RELEASE(rt[1]);
+		}
+	};
+
+	void setupBlur() {
+		auto size = CCDirector::get()->getWinSize();
+		for (int i = 0; i < 2; i++) {
+			auto rt = CCRenderTexture::create(static_cast<int>(size.width), static_cast<int>(size.height));
+			if (!rt) return;
+			rt->retain();
+			m_fields->rt[i] = rt;
+
+			auto ghost = CCSprite::createWithTexture(rt->getSprite()->getTexture());
+			ghost->setFlipY(true); // render textures come out upside down
+			ghost->setPosition({ size.width / 2, size.height / 2 });
+			ghost->setScaleX(size.width / ghost->getContentSize().width);
+			ghost->setScaleY(size.height / ghost->getContentSize().height);
+			ghost->setVisible(false);
+			this->addChild(ghost, 1000);
+			m_fields->ghost[i] = ghost;
+		}
+	}
+
+	$override void postUpdate(float dt) {
+		PlayLayer::postUpdate(dt);
+
+		if (!SETTING(bool, "Enable Motion Blur")) {
+			// switched off: hide any ghost that is still showing
+			for (auto g : m_fields->ghost) if (g) g->setVisible(false);
+			return;
+		}
+
+		if (!m_fields->rt[0]) setupBlur();
+		if (!m_fields->rt[0] or !m_fields->rt[1]) return;
+
+		int cur = m_fields->cur;
+		int prev = 1 - cur;
+
+		// show last frame on top of this one, hide the one we are about to write into
+		m_fields->ghost[cur]->setVisible(false);
+		m_fields->ghost[prev]->setVisible(true);
+		m_fields->ghost[prev]->setOpacity(static_cast<GLubyte>(255.f * static_cast<float>(SETTING(double, "Motion Blur Strength"))));
+
+		// remember this frame (including the faded last frame) for next time
+		m_fields->rt[cur]->beginWithClear(0, 0, 0, 0);
+		this->visit();
+		m_fields->rt[cur]->end();
+
+		m_fields->cur = prev;
+	}
+};
