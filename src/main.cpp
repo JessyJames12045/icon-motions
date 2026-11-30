@@ -1,38 +1,37 @@
-// Icon Motions: Jelly Cube + Robots Directional Rotation, plus UFO head-hit squish
+// Icon Motions: Jelly Cube + Robots Directional Rotation, plus squish effects and motion blur
 // Original mods by lil2kki (github.com/lil2kki/Jelly-Cube and
 // github.com/lil2kki/Robots-Directional-Rotation). Keep their credit/license.
 
 #include <_main.hpp>
+#include <algorithm>
 
-// ---------- PlayerObject hook (rotation + jelly + UFO squish) ----------
+// ---------- PlayerObject hook (rotation + jelly + squish effects) ----------
 #include <Geode/modify/PlayerObject.hpp>
 class $modify(JellyRobotsPlayer, PlayerObject) {
 public:
 	struct Fields {
 		// original scale of each squished node, so it always returns to normal
 		std::vector<std::pair<CCNode*, CCPoint>> bases;
+		bool wasOnGround = false;
 	};
 
 	static constexpr int SQUASH_TAG = 7731;
 
-	// UFO: flatten when hitting the ceiling/head, then wobble back like jelly.
+	// Generic squish: flatten the given nodes, then wobble back like jelly.
 	// Can be re-triggered instantly while still squishing (spam friendly).
-	void squashUfo() {
-		CCNode* nodes[] = { m_iconSprite, m_iconGlow, m_vehicleSprite, m_vehicleGlow };
+	void squishNodes(std::vector<CCNode*> nodes, float width, float height) {
+		nodes.erase(std::remove(nodes.begin(), nodes.end(), nullptr), nodes.end());
+		if (nodes.empty()) return;
 
 		// only remember the normal scale when NOT already mid-squish,
 		// otherwise we would remember the squished size as "normal"
-		bool running = m_iconSprite && m_iconSprite->getActionByTag(SQUASH_TAG);
+		bool running = nodes[0]->getActionByTag(SQUASH_TAG) != nullptr;
 		if (!running) {
 			m_fields->bases.clear();
 			for (auto node : nodes) {
-				if (!node) continue;
 				m_fields->bases.push_back({ node, CCPoint(node->getScaleX(), node->getScaleY()) });
 			}
 		}
-
-		float width = static_cast<float>(SETTING(double, "UFO Squish Width"));
-		float height = static_cast<float>(SETTING(double, "UFO Squish Height"));
 
 		for (auto& [node, base] : m_fields->bases) {
 			if (!node) continue;
@@ -46,15 +45,50 @@ public:
 		}
 	}
 
+	// UFO squish (settings: UFO Squish Width / Height)
+	void squishUfo() {
+		float width = static_cast<float>(SETTING(double, "UFO Squish Width"));
+		float height = static_cast<float>(SETTING(double, "UFO Squish Height"));
+		squishNodes({ m_iconSprite, m_iconGlow, m_vehicleSprite, m_vehicleGlow }, width, height);
+	}
+
+	// Robot squish (setting: Robot Squish Height; width follows from it)
+	void squishRobot() {
+		float height = static_cast<float>(SETTING(double, "Robot Squish Height"));
+		float width = 1.f + (1.f - height) * 0.8f;
+		squishNodes({ m_robotSprite }, width, height);
+	}
+
+	// Cube squish (setting: Cube Squish Height; width follows from it)
+	void squishCube() {
+		float height = static_cast<float>(SETTING(double, "Cube Squish Height"));
+		float width = 1.f + (1.f - height) * 0.8f;
+		squishNodes({ m_iconSprite, m_iconGlow }, width, height);
+	}
+
+	bool isPlainCube() {
+		return !(m_isShip or m_isBall or m_isBird or m_isDart or m_isRobot or m_isSpider or m_isSwing);
+	}
+
 	// robots: swing/bird style rotation for robot and spider
 	$override void updateRotation(float p0) {
+		// robot landing squish: the moment the robot touches the ground or a block
+		{
+			bool grounded = m_isOnGround;
+			if (m_isRobot and grounded and !m_fields->wasOnGround and SETTING(bool, "Enable Robot Landing Squish")) {
+				squishRobot();
+			}
+			m_fields->wasOnGround = grounded;
+		}
+
 		// master switch: off = completely vanilla rotation
 		if (!SETTING(bool, "Enable Robot Rotation")) {
 			PlayerObject::updateRotation(p0);
 			return;
 		}
 
-		if ((m_isRobot or m_isSpider or SETTING(bool, "For all game modes")) and !(m_isOnGround and !SETTING(bool, "Don't care if is On Ground"))) {
+		// only robot and spider get the directional rotation
+		if ((m_isRobot or m_isSpider) and !(m_isOnGround and !SETTING(bool, "Don't care if is On Ground"))) {
 
 			auto wasSwing = m_isSwing;
 			auto wasBird = m_isBird;
@@ -74,9 +108,9 @@ public:
 
 	// jelly/squish: stop animations when entering ship/ufo
 	$override void switchedToMode(GameObjectType p0) {
-		// if a UFO squish is half done, put the scale back to normal first
+		// if a squish is half done, put the scale back to normal first
 		for (auto& [node, base] : m_fields->bases) {
-			if (node && node->getActionByTag(SQUASH_TAG)) {
+			if (node and node->getActionByTag(SQUASH_TAG)) {
 				node->stopActionByTag(SQUASH_TAG);
 				node->setScaleX(base.x);
 				node->setScaleY(base.y);
@@ -124,9 +158,18 @@ class $modify(JellyGameLayer, GJBaseGameLayer) {
 		}
 
 		if (p0 == GJGameEvent::HitHead) {
+			auto me = static_cast<JellyRobotsPlayer*>(player);
+
 			// m_isBird is GD's internal name for the UFO
 			if (player->m_isBird and SETTING(bool, "Enable UFO Squish")) {
-				static_cast<JellyRobotsPlayer*>(player)->squashUfo();
+				me->squishUfo();
+			}
+			// robot and cube head-hit squish: never in platformer mode
+			else if (player->m_isRobot and !player->m_isPlatformer and SETTING(bool, "Enable Robot Head-Hit Squish")) {
+				me->squishRobot();
+			}
+			else if (me->isPlainCube() and !player->m_isPlatformer and SETTING(bool, "Enable Cube Head-Hit Squish")) {
+				me->squishCube();
 			}
 			else if (jelly) {
 				player->animatePlatformerJump(0.7f);
@@ -146,6 +189,7 @@ public:
 		CCRenderTexture* rt[2] = { nullptr, nullptr };
 		CCSprite* ghost[2] = { nullptr, nullptr };
 		int cur = 0;
+		bool suppressed = false;
 		~Fields() {
 			CC_SAFE_RELEASE(rt[0]);
 			CC_SAFE_RELEASE(rt[1]);
@@ -179,11 +223,28 @@ public:
 	$override void postUpdate(float dt) {
 		PlayLayer::postUpdate(dt);
 
-		if (!SETTING(bool, "Enable Motion Blur")) {
-			// switched off: hide any ghost that is still showing
+		// shaders (shader triggers) change the whole picture, which breaks the blur copy,
+		// so the blur pauses while a level is using them
+		bool shaderActive = SETTING(bool, "Pause Blur During Shaders")
+			and m_shaderLayer
+			and m_shaderLayer->m_state.m_usesShaders;
+
+		if (!SETTING(bool, "Enable Motion Blur") or shaderActive) {
+			// off (or paused): hide any ghost that is still showing
 			for (auto g : m_fields->ghost) if (g) g->setVisible(false);
+
+			// wipe the saved frames once, so an old image can't flash back later
+			if (!m_fields->suppressed) {
+				m_fields->suppressed = true;
+				for (auto rt : m_fields->rt) {
+					if (!rt) continue;
+					rt->beginWithClear(0, 0, 0, 0);
+					rt->end();
+				}
+			}
 			return;
 		}
+		m_fields->suppressed = false;
 
 		if (!m_fields->rt[0]) setupBlur();
 		if (!m_fields->rt[0] or !m_fields->rt[1]) return;
