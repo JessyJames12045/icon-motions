@@ -14,6 +14,8 @@ public:
 		// original scale of each squished node, so it always returns to normal
 		std::vector<std::pair<CCNode*, CCPoint>> bases;
 		bool wasOnGround = false;
+		bool wasHitHead = false;
+		double prevVel = 0.0;
 	};
 
 	static constexpr int SQUASH_TAG = 7731;
@@ -73,13 +75,33 @@ public:
 
 	// robots: swing/bird style rotation for robot and spider
 	$override void updateRotation(float p0) {
-		// robot landing squish: the moment the robot touches the ground or a block
+		// per-step contact detection (robot landing + UFO floor/ceiling squish)
 		{
 			bool grounded = m_isOnGround;
+			bool hitHeadNow = m_stateHitHead > 0;
+			double vel = m_yVelocity;
+
+			// robot landing squish: the moment the robot touches the ground or a block
 			if (m_isRobot and grounded and !m_fields->wasOnGround and SETTING(bool, "Enable Robot Landing Squish")) {
 				squishRobot();
 			}
+
+			// UFO squish on the level floor and ceiling (the head-hit event only covers blocks).
+			// Three signals, any one of them counts:
+			//  1. it just touched the ground
+			//  2. the "hit head" state just switched on
+			//  3. it was moving fast and suddenly stopped (hit something above or below)
+			if (m_isBird and SETTING(bool, "Enable UFO Squish") and SETTING(bool, "UFO Squish On Ground And Ceiling")) {
+				bool landed = grounded and !m_fields->wasOnGround;
+				bool headNew = hitHeadNow and !m_fields->wasHitHead;
+				double before = std::abs(m_fields->prevVel);
+				bool stopped = before > 3.0 and std::abs(vel) < before * 0.25;
+				if (landed or headNew or stopped) squishUfo();
+			}
+
 			m_fields->wasOnGround = grounded;
+			m_fields->wasHitHead = hitHeadNow;
+			m_fields->prevVel = vel;
 		}
 
 		// master switch: off = completely vanilla rotation
@@ -139,30 +161,6 @@ public:
 // ---------- jelly: animate on game events ----------
 #include <Geode/modify/GJBaseGameLayer.hpp>
 class $modify(JellyGameLayer, GJBaseGameLayer) {
-public:
-	// true if a solid block is touching the player's head (top, or bottom when upside down).
-	// The level's own floor/ceiling is not a block, so it does not count.
-	bool hitBlockWithHead(PlayerObject* player) {
-		if (!m_objects) return false;
-
-		CCRect pr = player->getObjectRect();
-		float px = player->getPositionX();
-		bool inverted = player->m_isUpsideDown;
-
-		for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
-			if (!obj) continue;
-			if (std::abs(obj->getPositionX() - px) > 150.f) continue; // far away, skip fast
-			if (obj->m_objectType != GameObjectType::Solid) continue;
-
-			CCRect br = obj->getObjectRect();
-			if (br.getMaxX() <= pr.getMinX() or br.getMinX() >= pr.getMaxX()) continue; // not above/below us
-
-			float gap = inverted ? (pr.getMinY() - br.getMaxY()) : (br.getMinY() - pr.getMaxY());
-			if (gap > -10.f and gap < 12.f) return true;
-		}
-		return false;
-	}
-
 	$override void gameEventTriggered(GJGameEvent p0, int p1, int p2) {
 		GJBaseGameLayer::gameEventTriggered(p0, p1, p2);
 
@@ -185,20 +183,16 @@ public:
 		if (p0 == GJGameEvent::HitHead) {
 			auto me = static_cast<JellyRobotsPlayer*>(player);
 
-			// squishes only happen on real blocks (not the level floor/ceiling) if this is on
-			bool blockOnly = SETTING(bool, "Squish Only When Hitting Blocks");
-			bool allowed = !blockOnly or hitBlockWithHead(player);
-
 			// m_isBird is GD's internal name for the UFO
 			if (player->m_isBird and SETTING(bool, "Enable UFO Squish")) {
-				if (allowed) me->squishUfo();
+				me->squishUfo();
 			}
 			// robot and cube head-hit squish: never in platformer mode
 			else if (player->m_isRobot and !player->m_isPlatformer and SETTING(bool, "Enable Robot Head-Hit Squish")) {
-				if (allowed) me->squishRobot();
+				me->squishRobot();
 			}
 			else if (me->isPlainCube() and !player->m_isPlatformer and SETTING(bool, "Enable Cube Head-Hit Squish")) {
-				if (allowed) me->squishCube();
+				me->squishCube();
 			}
 			else if (jelly) {
 				player->animatePlatformerJump(0.7f);
