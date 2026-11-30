@@ -14,8 +14,8 @@ public:
 		// original scale of each squished node, so it always returns to normal
 		std::vector<std::pair<CCNode*, CCPoint>> bases;
 		bool wasOnGround = false;
-		bool wasHitHead = false;
 		double prevVel = 0.0;
+		CCSprite* glow = nullptr; // owned by the player's main layer
 	};
 
 	static constexpr int SQUASH_TAG = 7731;
@@ -69,6 +69,64 @@ public:
 		squishNodes({ m_iconSprite, m_iconGlow }, width, height);
 	}
 
+
+	// soft round white texture (bright centre, smooth fade), made once in code
+	static CCTexture2D* glowTexture() {
+		static CCTexture2D* tex = nullptr;
+		if (tex) return tex;
+
+		constexpr int N = 64;
+		static GLubyte data[N * N * 4];
+		for (int y = 0; y < N; y++) {
+			for (int x = 0; x < N; x++) {
+				float dx = (x + 0.5f) / N * 2.f - 1.f;
+				float dy = (y + 0.5f) / N * 2.f - 1.f;
+				float r = std::sqrt(dx * dx + dy * dy);
+				float a = r >= 1.f ? 0.f : std::pow(1.f - r, 2.2f);
+				int i = (y * N + x) * 4;
+				data[i] = 255;
+				data[i + 1] = 255;
+				data[i + 2] = 255;
+				data[i + 3] = static_cast<GLubyte>(a * 255.f);
+			}
+		}
+
+		auto t = new CCTexture2D();
+		if (!t->initWithData(data, kCCTexture2DPixelFormat_RGBA8888, N, N, CCSize(N, N))) {
+			delete t;
+			return nullptr;
+		}
+		tex = t;
+		return tex;
+	}
+
+	// Player glow: a soft halo behind the icon (cheap, player only)
+	void updateGlow() {
+		bool on = SETTING(bool, "Enable Player Glow");
+
+		if (!m_fields->glow) {
+			if (!on or !m_mainLayer) return; // nothing to do yet
+			auto tex = glowTexture();
+			if (!tex) return;
+
+			auto g = CCSprite::createWithTexture(tex);
+			g->setBlendFunc({ GL_SRC_ALPHA, GL_ONE }); // additive: adds light
+			g->setPosition({ 0.f, 0.f });
+			m_mainLayer->addChild(g, -1000);
+			m_fields->glow = g;
+		}
+
+		auto g = m_fields->glow;
+		g->setVisible(on);
+		if (!on) return;
+
+		// 64 is the texture size, 30 is roughly the size of the icon
+		float size = static_cast<float>(SETTING(double, "Glow Size"));
+		g->setScale(size * 30.f / 64.f);
+		g->setOpacity(static_cast<GLubyte>(255.f * static_cast<float>(SETTING(double, "Glow Intensity"))));
+		g->setColor(SETTING(bool, "Glow Uses Player Color") ? m_playerColor1 : ccColor3B{ 255, 255, 255 });
+	}
+
 	bool isPlainCube() {
 		return !(m_isShip or m_isBall or m_isBird or m_isDart or m_isRobot or m_isSpider or m_isSwing);
 	}
@@ -78,7 +136,6 @@ public:
 		// per-step contact detection (robot landing + UFO floor/ceiling squish)
 		{
 			bool grounded = m_isOnGround;
-			bool hitHeadNow = m_stateHitHead > 0;
 			double vel = m_yVelocity;
 
 			// robot landing squish: the moment the robot touches the ground or a block
@@ -87,22 +144,23 @@ public:
 			}
 
 			// UFO squish on the level floor and ceiling (the head-hit event only covers blocks).
-			// Three signals, any one of them counts:
+			// Two signals, either one counts:
 			//  1. it just touched the ground
-			//  2. the "hit head" state just switched on
-			//  3. it was moving fast and suddenly stopped (hit something above or below)
+			//  2. it was moving fast and suddenly stopped (hit something above or below)
+			// (the game's "hit head" state is NOT used: it also switches on when the UFO only
+			//  touches blocks that allow head collision)
 			if (m_isBird and SETTING(bool, "Enable UFO Squish") and SETTING(bool, "UFO Squish On Ground And Ceiling")) {
 				bool landed = grounded and !m_fields->wasOnGround;
-				bool headNew = hitHeadNow and !m_fields->wasHitHead;
 				double before = std::abs(m_fields->prevVel);
 				bool stopped = before > 3.0 and std::abs(vel) < before * 0.25;
-				if (landed or headNew or stopped) squishUfo();
+				if (landed or stopped) squishUfo();
 			}
 
 			m_fields->wasOnGround = grounded;
-			m_fields->wasHitHead = hitHeadNow;
 			m_fields->prevVel = vel;
 		}
+
+		updateGlow();
 
 		// master switch: off = completely vanilla rotation
 		if (!SETTING(bool, "Enable Robot Rotation")) {
