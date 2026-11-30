@@ -34,12 +34,6 @@
 			"type": "bool",
 			"default": false
 		},
-		"For all game modes": {
-			"name": "For all game modes",
-			"description": "use swing rotation at any game mode",
-			"type": "bool",
-			"default": false
-		},
 		"Don't care if is On Ground": {
 			"name": "Don't care if is On Ground",
 			"description": "Don't care if is On Ground",
@@ -126,6 +120,62 @@
 				"slider-step": 0.001
 			}
 		},
+		"robot-squish-title": {
+			"type": "title",
+			"name": "Robot Squish"
+		},
+		"Enable Robot Landing Squish": {
+			"name": "Enable Robot Landing Squish",
+			"description": "the robot squishes down when it lands on the ground or a block, then returns to normal",
+			"type": "bool",
+			"default": true
+		},
+		"Enable Robot Head-Hit Squish": {
+			"name": "Enable Robot Head-Hit Squish",
+			"description": "the robot squishes when it hits its head on a block (not in platformer mode)",
+			"type": "bool",
+			"default": true
+		},
+		"Robot Squish Height": {
+			"name": "Robot Squish Height",
+			"description": "how flat the robot gets when squished (1 = normal, lower = flatter)",
+			"type": "float",
+			"default": 0.7,
+			"min": 0.2,
+			"max": 1.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.01,
+				"slider": true,
+				"slider-step": 0.001
+			}
+		},
+		"cube-squish-title": {
+			"type": "title",
+			"name": "Cube Squish"
+		},
+		"Enable Cube Head-Hit Squish": {
+			"name": "Enable Cube Head-Hit Squish",
+			"description": "the cube squishes when it hits its head on a block (not in platformer mode)",
+			"type": "bool",
+			"default": true
+		},
+		"Cube Squish Height": {
+			"name": "Cube Squish Height",
+			"description": "how flat the cube gets when squished (1 = normal, lower = flatter)",
+			"type": "float",
+			"default": 0.6,
+			"min": 0.2,
+			"max": 1.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.01,
+				"slider": true,
+				"slider-step": 0.001
+			}
+		},
 		"blur-title": {
 			"type": "title",
 			"name": "Motion Blur"
@@ -136,17 +186,23 @@
 			"type": "bool",
 			"default": false
 		},
+		"Pause Blur During Shaders": {
+			"name": "Pause Blur During Shaders",
+			"description": "turn the blur off while a level uses shader triggers, because they can make the blur look doubled or shifted",
+			"type": "bool",
+			"default": true
+		},
 		"Motion Blur Strength": {
 			"name": "Motion Blur Strength",
 			"description": "how strong the blur trail is (higher = blurrier)",
 			"type": "float",
 			"default": 0.5,
 			"min": 0.05,
-			"max": 0.9,
+			"max": 0.99,
 			"controls": {
 				"input": true,
 				"arrows": true,
-				"arrow-step": 0.05,
+				"arrow-step": 0.01,
 				"slider": true,
 				"slider-step": 0.01
 			}
