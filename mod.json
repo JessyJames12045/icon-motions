@@ -5,7 +5,7 @@
 	},
 	"id": "jj12045.icon_motions",
 	"name": "Motion Icons",
-	"version": "v1.0.1-beta",
+	"version": "v1.0.3-beta",
 	"developers": [
 		"JessyJames12045",
 		"lil2kki"
@@ -125,6 +125,52 @@
 			"description": "the UFO also squishes when it touches the level floor or ceiling, not only blocks",
 			"type": "bool",
 			"default": true
+		},
+		"glow-title": {
+			"type": "title",
+			"name": "Player Glow"
+		},
+		"Enable Player Glow": {
+			"name": "Enable Player Glow",
+			"description": "a soft glowing halo around your icon (player only)",
+			"type": "bool",
+			"default": true
+		},
+		"Glow Size": {
+			"name": "Glow Size",
+			"description": "how big the glow is (1 = about the size of the icon)",
+			"type": "float",
+			"default": 2.5,
+			"min": 0.5,
+			"max": 8.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.1,
+				"slider": true,
+				"slider-step": 0.01
+			}
+		},
+		"Glow Intensity": {
+			"name": "Glow Intensity",
+			"description": "how bright the glow is",
+			"type": "float",
+			"default": 0.6,
+			"min": 0.0,
+			"max": 1.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.05,
+				"slider": true,
+				"slider-step": 0.01
+			}
+		},
+		"Glow Uses Player Color": {
+			"name": "Glow Uses Player Color",
+			"description": "glow in your icon's main color instead of white",
+			"type": "bool",
+			"default": false
 		},
 		"robot-squish-title": {
 			"type": "title",
