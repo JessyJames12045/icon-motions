@@ -5,7 +5,7 @@
 	},
 	"id": "jj12045.icon_motions",
 	"name": "Motion Icons",
-	"version": "v1.0.3-beta",
+	"version": "v1.0.4-beta",
 	"developers": [
 		"JessyJames12045",
 		"lil2kki"
@@ -80,6 +80,131 @@
 			"type": "bool",
 			"default": true
 		},
+		"spring-title": {
+			"type": "title",
+			"name": "Spring Jelly"
+		},
+		"Spring Physics": {
+			"name": "Spring Physics",
+			"description": "realistic spring jelly for cube, UFO and robot (off = the old simple squish animation)",
+			"type": "bool",
+			"default": true
+		},
+		"Jelly Strength": {
+			"name": "Jelly Strength",
+			"description": "how strong every stretch and squash is (1 = normal)",
+			"type": "float",
+			"default": 1.0,
+			"min": 0.0,
+			"max": 2.5,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.05,
+				"slider": true,
+				"slider-step": 0.005
+			}
+		},
+		"Spring Stiffness": {
+			"name": "Spring Stiffness",
+			"description": "higher = snappier and faster wobble",
+			"type": "float",
+			"default": 260.0,
+			"min": 50.0,
+			"max": 800.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 10.0,
+				"slider": true,
+				"slider-step": 1.0
+			}
+		},
+		"Spring Damping": {
+			"name": "Spring Damping",
+			"description": "higher = stops wobbling sooner, lower = jigglier",
+			"type": "float",
+			"default": 12.0,
+			"min": 2.0,
+			"max": 40.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.5,
+				"slider": true,
+				"slider-step": 0.05
+			}
+		},
+		"Velocity Stretch Strength": {
+			"name": "Velocity Stretch Strength",
+			"description": "stretch based on how fast you move up or down (0 = off)",
+			"type": "float",
+			"default": 1.0,
+			"min": 0.0,
+			"max": 3.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.1,
+				"slider": true,
+				"slider-step": 0.01
+			}
+		},
+		"Landing Squash Strength": {
+			"name": "Landing Squash Strength",
+			"description": "the faster you fall, the flatter you land (0 = off)",
+			"type": "float",
+			"default": 1.0,
+			"min": 0.0,
+			"max": 3.0,
+			"controls": {
+				"input": true,
+				"arrows": true,
+				"arrow-step": 0.1,
+				"slider": true,
+				"slider-step": 0.01
+			}
+		},
+		"Enable Cube Landing Squash": {
+			"name": "Enable Cube Landing Squash",
+			"description": "the cube squashes when it lands (spring physics only)",
+			"type": "bool",
+			"default": true
+		},
+		"triggers-title": {
+			"type": "title",
+			"name": "More Triggers"
+		},
+		"Enable Gravity Flip Stretch": {
+			"name": "Enable Gravity Flip Stretch",
+			"description": "stretch when gravity flips (spring physics only)",
+			"type": "bool",
+			"default": true
+		},
+		"Enable Portal Stretch": {
+			"name": "Enable Portal Stretch",
+			"description": "stretch when you go through a speed or size portal (spring physics only)",
+			"type": "bool",
+			"default": true
+		},
+		"Enable Mode Switch Pop": {
+			"name": "Enable Mode Switch Pop",
+			"description": "a little pop when you switch gamemode (spring physics only)",
+			"type": "bool",
+			"default": true
+		},
+		"Enable Dash Stretch": {
+			"name": "Enable Dash Stretch",
+			"description": "stretch along the dash while using a dash orb (spring physics only)",
+			"type": "bool",
+			"default": true
+		},
+		"Enable Teleport Squeeze": {
+			"name": "Enable Teleport Squeeze",
+			"description": "a quick squeeze when you go through a teleport portal (spring physics only)",
+			"type": "bool",
+			"default": true
+		},
 		"ufo-title": {
 			"type": "title",
 			"name": "UFO Squish"
@@ -89,21 +214,6 @@
 			"description": "turn the UFO head-hit squish on or off",
 			"type": "bool",
 			"default": true
-		},
-		"UFO Squish Width": {
-			"name": "UFO Squish Width",
-			"description": "how wide the UFO gets when squished (1 = normal)",
-			"type": "float",
-			"default": 1.3,
-			"min": 0.5,
-			"max": 3.0,
-			"controls": {
-				"input": true,
-				"arrows": true,
-				"arrow-step": 0.01,
-				"slider": true,
-				"slider-step": 0.001
-			}
 		},
 		"UFO Squish Height": {
 			"name": "UFO Squish Height",
@@ -125,52 +235,6 @@
 			"description": "the UFO also squishes when it touches the level floor or ceiling, not only blocks",
 			"type": "bool",
 			"default": true
-		},
-		"glow-title": {
-			"type": "title",
-			"name": "Player Glow"
-		},
-		"Enable Player Glow": {
-			"name": "Enable Player Glow",
-			"description": "a soft glowing halo around your icon (player only)",
-			"type": "bool",
-			"default": true
-		},
-		"Glow Size": {
-			"name": "Glow Size",
-			"description": "how big the glow is (1 = about the size of the icon)",
-			"type": "float",
-			"default": 2.5,
-			"min": 0.5,
-			"max": 8.0,
-			"controls": {
-				"input": true,
-				"arrows": true,
-				"arrow-step": 0.1,
-				"slider": true,
-				"slider-step": 0.01
-			}
-		},
-		"Glow Intensity": {
-			"name": "Glow Intensity",
-			"description": "how bright the glow is",
-			"type": "float",
-			"default": 0.6,
-			"min": 0.0,
-			"max": 1.0,
-			"controls": {
-				"input": true,
-				"arrows": true,
-				"arrow-step": 0.05,
-				"slider": true,
-				"slider-step": 0.01
-			}
-		},
-		"Glow Uses Player Color": {
-			"name": "Glow Uses Player Color",
-			"description": "glow in your icon's main color instead of white",
-			"type": "bool",
-			"default": false
 		},
 		"robot-squish-title": {
 			"type": "title",
@@ -226,37 +290,6 @@
 				"arrow-step": 0.01,
 				"slider": true,
 				"slider-step": 0.001
-			}
-		},
-		"blur-title": {
-			"type": "title",
-			"name": "Motion Blur"
-		},
-		"Enable Motion Blur": {
-			"name": "Enable Motion Blur",
-			"description": "whole-screen motion blur while playing a level. Can lag on weaker phones, so it is off by default",
-			"type": "bool",
-			"default": false
-		},
-		"Pause Blur During Shaders": {
-			"name": "Pause Blur During Shaders",
-			"description": "turn the blur off while a level uses shader triggers, because they can make the blur look doubled or shifted",
-			"type": "bool",
-			"default": true
-		},
-		"Motion Blur Strength": {
-			"name": "Motion Blur Strength",
-			"description": "how strong the blur trail is (higher = blurrier)",
-			"type": "float",
-			"default": 0.5,
-			"min": 0.05,
-			"max": 0.99,
-			"controls": {
-				"input": true,
-				"arrows": true,
-				"arrow-step": 0.01,
-				"slider": true,
-				"slider-step": 0.01
 			}
 		}
 	}
