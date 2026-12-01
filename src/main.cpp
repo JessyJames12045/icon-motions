@@ -23,7 +23,15 @@ public:
 		float sv = 0.f;  // how fast that amount is changing
 		int mode = -2;   // -2 not set up yet, -1 no jelly in this mode, 0 cube, 1 UFO, 2 robot
 		bool applied = false;
+		float pendingPop = 0.f; // set by a gamemode switch, applied once the spring is set up for the new mode
 		std::vector<std::pair<CCNode*, CCPoint>> springBases; // normal size of each node
+
+		// what the player looked like last step, to notice portals and flips
+		bool trigInit = false;
+		bool prevUpsideDown = false;
+		bool prevTeleported = false;
+		float prevSpeed = 0.f;
+		float prevSize = 0.f;
 		std::chrono::steady_clock::time_point lastTick = std::chrono::steady_clock::now();
 	};
 
@@ -189,7 +197,13 @@ public:
 				for (auto node : jellyNodes(mode)) {
 					if (node) m_fields->springBases.push_back({ node, CCPoint(node->getScaleX(), node->getScaleY()) });
 				}
+				// gamemode pop: start squashed, the spring overshoots into a little pop
+				if (m_fields->pendingPop != 0.f) {
+					m_fields->s = m_fields->pendingPop * strength();
+					m_fields->sv = 0.f;
+				}
 			}
+			m_fields->pendingPop = 0.f;
 		}
 
 		// real time since the last step, so the spring does not depend on game speed
@@ -204,6 +218,11 @@ public:
 		if (!grounded) {
 			float vs = static_cast<float>(SETTING(double, "Velocity Stretch Strength"));
 			target = std::clamp(static_cast<float>(std::abs(vel)) / 12.f * 0.3f * vs, 0.f, 0.35f) * sizeFactor();
+		}
+
+		// dash orb: while dashing, stay stretched along the dash (the icon turns to face the dash)
+		if (m_isDashing and SETTING(bool, "Enable Dash Stretch")) {
+			target = -0.35f * sizeFactor();
 		}
 
 		// spring: pulled toward the target, slowed by damping
@@ -272,6 +291,34 @@ public:
 				else if (stopped) ufoHit();
 			}
 
+			// more triggers (spring physics only): gravity flip, teleport, speed and size portals
+			if (springOn()) {
+				bool up = m_isUpsideDown;
+				bool tele = m_wasTeleported;
+				float spd = m_playerSpeed;
+				float size = m_vehicleSize;
+
+				if (m_fields->trigInit) { // skip the very first step, there is nothing to compare with yet
+					if (up != m_fields->prevUpsideDown and SETTING(bool, "Enable Gravity Flip Stretch")) {
+						kickStretch(0.4f);
+					}
+					if (tele and !m_fields->prevTeleported and SETTING(bool, "Enable Teleport Squeeze")) {
+						kickStretch(0.45f);
+					}
+					bool speedChanged = std::abs(spd - m_fields->prevSpeed) > 0.01f;
+					bool sizeChanged = std::abs(size - m_fields->prevSize) > 0.01f;
+					if ((speedChanged or sizeChanged) and SETTING(bool, "Enable Portal Stretch")) {
+						kickStretch(0.35f);
+					}
+				}
+
+				m_fields->prevUpsideDown = up;
+				m_fields->prevTeleported = tele;
+				m_fields->prevSpeed = spd;
+				m_fields->prevSize = size;
+				m_fields->trigInit = true;
+			}
+
 			m_fields->wasOnGround = grounded;
 			m_fields->prevVel = vel;
 
@@ -316,8 +363,9 @@ public:
 		}
 		m_fields->bases.clear();
 
-		// spring: back to normal, set up again for the new mode
+		// spring: back to normal, set up again for the new mode (with a little pop)
 		resetSpring();
+		if (SETTING(bool, "Enable Mode Switch Pop")) m_fields->pendingPop = -0.4f;
 
 		if (p0 == GameObjectType::ShipPortal or p0 == GameObjectType::UfoPortal) {
 			// 13 and 14 are the action tags used by animatePlatformerJump
