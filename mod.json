@@ -5,10 +5,9 @@
 	},
 	"id": "jj12045.icon_motions",
 	"name": "Motion Icons",
-	"version": "v1.0.4-beta",
+	"version": "v1.0.5-beta",
 	"developers": [
-		"JessyJames12045",
-		"lil2kki"
+		"JessyJames12045"
 	],
 	"description": "jelly jump animation + robot and spider swing rotation. Based on mods by lil2kki",
 	"tags": [
